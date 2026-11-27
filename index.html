@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>狗了个狗</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #121212;
+        --panel: #1c1c1c;
+        --panel-2: #242424;
+        --ink: #e2ffc2;
+        --ink-dim: rgba(226, 255, 194, 0.62);
+        --ink-faint: rgba(226, 255, 194, 0.32);
+        --tile: #fffdf2;
+        --tile-edge: #ddd6ba;
+        --tile-shadow: rgba(0, 0, 0, 0.55);
+        --accent: #e2ffc2;
+        --danger: #ffb3a0;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: ui-rounded, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+        min-height: 100dvh;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: none;
+        cursor: pointer;
+        min-height: 40px;
+      }
+
+      .app {
+        max-width: 400px;
+        margin: 0 auto;
+        padding: 14px 12px calc(18px + env(safe-area-inset-bottom));
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-height: 100dvh;
+      }
+
+      /* ---------- 顶部 ---------- */
+      header { text-align: center; }
+      h1 {
+        margin: 2px 0 2px;
+        font-size: 30px;
+        font-weight: 900;
+        letter-spacing: 0.06em;
+        line-height: 1.15;
+      }
+      .sub {
+        margin: 0 0 12px;
+        font-size: 13px;
+        color: var(--ink-dim);
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        align-items: stretch;
+        flex-wrap: wrap;
+      }
+      .seg {
+        display: flex;
+        background: var(--panel);
+        border: 1px solid var(--ink-faint);
+        border-radius: 999px;
+        padding: 3px;
+        gap: 3px;
+      }
+      .seg button {
+        border-radius: 999px;
+        padding: 6px 16px;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ink-dim);
+        min-height: 38px;
+      }
+      .seg button.active {
+        background: var(--accent);
+        color: #121212;
+      }
+      .btn-restart {
+        border: 1px solid var(--ink-faint);
+        background: var(--panel);
+        border-radius: 999px;
+        padding: 6px 18px;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ink);
+        min-height: 44px;
+      }
+      .btn-restart:active { transform: scale(0.96); }
+      .stats {
+        margin-top: 10px;
+        display: flex;
+        justify-content: center;
+        gap: 18px;
+        font-size: 13.5px;
+        color: var(--ink-dim);
+        font-variant-numeric: tabular-nums;
+      }
+      .stats strong { color: var(--ink); font-size: 16px; }
+
+      /* ---------- 棋盘 ---------- */
+      .board-wrap {
+        display: flex;
+        justify-content: center;
+      }
+      #board {
+        position: relative;
+        width: 360px;
+        max-width: calc(100vw - 24px);
+        background:
+          radial-gradient(circle at 18% 22%, rgba(226,255,194,0.055) 0 26px, transparent 27px),
+          radial-gradient(circle at 84% 78%, rgba(226,255,194,0.045) 0 32px, transparent 33px),
+          var(--panel);
+        border: 1px solid rgba(226,255,194,0.14);
+        border-radius: 18px;
+        box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35), 0 10px 28px rgba(0,0,0,0.45);
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .tile {
+        position: absolute;
+        width: 15.5556%; /* 56 / 360 */
+        aspect-ratio: 1 / 1;
+        padding: 0;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(180deg, #fffef8 0%, var(--tile) 55%, #f3eed8 100%);
+        border: 1.5px solid var(--tile-edge);
+        border-radius: 22%;
+        box-shadow: 0 3px 0 #c9c2a4, 0 6px 12px var(--tile-shadow);
+        font-size: clamp(22px, 8.4vw, 31px);
+        line-height: 1;
+        cursor: pointer;
+        transition: filter 0.18s ease, transform 0.1s ease;
+        touch-action: manipulation;
+      }
+      .tile:active { transform: scale(0.92); }
+      .tile.blocked {
+        filter: brightness(0.36) saturate(0.55);
+        cursor: not-allowed;
+        box-shadow: 0 2px 0 #8f8a74, 0 3px 6px rgba(0,0,0,0.5);
+      }
+      .tile.blocked:active { transform: none; }
+      .tile.leaving {
+        animation: tileLeave 0.18s ease-in forwards;
+        pointer-events: none;
+      }
+      @keyframes tileLeave {
+        to { transform: scale(0.55); opacity: 0; }
+      }
+
+      /* ---------- 槽位 ---------- */
+      .slot-area { text-align: center; }
+      .slot-label {
+        font-size: 12.5px;
+        color: var(--ink-dim);
+        letter-spacing: 0.14em;
+        margin-bottom: 7px;
+      }
+      .slot {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 6px;
+        width: 360px;
+        max-width: calc(100vw - 24px);
+        margin: 0 auto;
+      }
+      .cell {
+        aspect-ratio: 1 / 1;
+        border: 1.5px dashed var(--ink-faint);
+        border-radius: 12px;
+        background: var(--panel);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .cell.filled {
+        border-style: solid;
+        border-color: var(--tile-edge);
+        background: linear-gradient(180deg, #fffef8 0%, var(--tile) 55%, #f3eed8 100%);
+        box-shadow: 0 3px 0 #c9c2a4, 0 5px 10px rgba(0,0,0,0.45);
+      }
+      .cell .face {
+        font-size: clamp(19px, 7vw, 27px);
+        line-height: 1;
+        display: block;
+      }
+      .cell.enter .face { animation: slotIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
+      @keyframes slotIn {
+        0% { transform: translateY(-26px) scale(0.5); opacity: 0; }
+        100% { transform: translateY(0) scale(1); opacity: 1; }
+      }
+      .cell.vanish { animation: vanish 0.34s ease-in forwards; }
+      @keyframes vanish {
+        40% { transform: scale(1.18); opacity: 1; }
+        100% { transform: scale(1.5); opacity: 0; }
+      }
+      .slot.danger .cell:not(.filled) { border-color: rgba(255, 179, 160, 0.55); }
+      .tip {
+        margin: 10px 0 0;
+        font-size: 12.5px;
+        color: var(--ink-dim);
+        line-height: 1.6;
+      }
+
+      /* ---------- 结算遮罩 ---------- */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(8, 8, 8, 0.78);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        z-index: 50;
+      }
+      .overlay[hidden] { display: none; }
+      .overlay-card {
+        background: var(--panel-2);
+        border: 1px solid var(--ink-faint);
+        border-radius: 20px;
+        padding: 30px 28px 26px;
+        text-align: center;
+        max-width: 300px;
+        width: 100%;
+        box-shadow: 0 18px 44px rgba(0,0,0,0.6);
+        animation: cardPop 0.3s cubic-bezier(0.34, 1.4, 0.64, 1);
+      }
+      @keyframes cardPop {
+        from { transform: scale(0.82); opacity: 0; }
+        to { transform: scale(1); opacity: 1; }
+      }
+      .overlay-emoji { font-size: 46px; line-height: 1.2; }
+      .overlay-msg {
+        font-size: 21px;
+        font-weight: 800;
+        margin: 8px 0 6px;
+        line-height: 1.4;
+      }
+      .overlay-sub {
+        font-size: 13.5px;
+        color: var(--ink-dim);
+        margin: 0 0 18px;
+        line-height: 1.6;
+      }
+      .overlay-card .btn-restart {
+        background: var(--accent);
+        color: #121212;
+        border-color: var(--accent);
+        padding: 8px 30px;
+        font-size: 15px;
+      }
+      .overlay-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+      .overlay-actions .btn-ghost {
+        border: 1px solid var(--ink-faint);
+        background: transparent;
+        border-radius: 999px;
+        padding: 8px 20px;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--ink);
+        min-height: 44px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .tile, .cell .face, .cell, .overlay-card { animation: none !important; transition: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <h1>🐶 狗了个狗</h1>
+        <p class="sub">点最上层的牌，凑齐 3 张相同图案就消除</p>
+        <div class="controls">
+          <div class="seg" role="group" aria-label="关卡切换">
+            <button type="button" id="btnLevel1" class="active">第一关</button>
+            <button type="button" id="btnLevel2">第二关</button>
+          </div>
+          <button type="button" class="btn-restart" id="btnRestartTop">↻ 重开</button>
+        </div>
+        <div class="stats">
+          <span>剩余牌数 <strong id="remainCount">18</strong></span>
+          <span>槽位 <strong id="slotCount">0 / 7</strong></span>
+        </div>
+      </header>
+
+      <div class="board-wrap">
+        <div id="board" aria-label="棋盘"></div>
+      </div>
+
+      <section class="slot-area">
+        <div class="slot-label">槽 位</div>
+        <div class="slot" id="slot"></div>
+        <p class="tip">被压住的牌会变暗、点不了。槽位放满 7 张还没凑齐 3 张相同的，就输啦。</p>
+      </section>
+    </main>
+
+    <div class="overlay" id="overlay" hidden>
+      <div class="overlay-card">
+        <div class="overlay-emoji" id="overlayEmoji">🐶</div>
+        <p class="overlay-msg" id="overlayMsg">过关啦 🐶</p>
+        <p class="overlay-sub" id="overlaySub"></p>
+        <div class="overlay-actions">
+          <button type="button" class="btn-restart" id="btnAgain">再来一局</button>
+          <button type="button" class="btn-ghost" id="btnNext" hidden>下一关 →</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var PATTERNS = ['🐶', '🦴', '⚽', '🐾', '🧀', '🥕', '🍖', '🎾'];
+        var TILE = 56;          // 牌的逻辑边长（棋盘逻辑宽 360）
+        var BOARD_W = 360;
+        var SLOT_MAX = 7;
+
+        var boardEl = document.getElementById('board');
+        var slotEl = document.getElementById('slot');
+        var remainEl = document.getElementById('remainCount');
+        var slotCountEl = document.getElementById('slotCount');
+        var overlayEl = document.getElementById('overlay');
+        var overlayEmoji = document.getElementById('overlayEmoji');
+        var overlayMsg = document.getElementById('overlayMsg');
+        var overlaySub = document.getElementById('overlaySub');
+        var btnNext = document.getElementById('btnNext');
+        var btnLevel1 = document.getElementById('btnLevel1');
+        var btnLevel2 = document.getElementById('btnLevel2');
+
+        var level = 1;
+        var boardH = 300;
+        var tiles = [];        // {id, pattern, x, y, order, state: 'board'|'slot'|'gone'}
+        var slot = [];         // tile 引用，按图案就近插入
+        var busy = false;      // 消除动画进行中锁定输入
+        var gameOver = false;
+        var lastAddedId = -1;
+
+        function shuffle(arr) {
+          for (var i = arr.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+          }
+          return arr;
+        }
+        function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+        function snap(v) { return Math.round(v / 6) * 6; }
+
+        /*
+          逆向构造（保证有解）：
+          一组一组往棋盘上放牌，每组是 3 张同图案；每张新牌的 order 都比
+          已有牌大，也就是新牌永远压在旧牌上面。
+          于是按放置的逆序逐组取牌时，每组的 3 张必然都是当时最上层、
+          可点击的，取满 3 张立即消除，槽位永远不会爆 —— 这条路径必然通关。
+        */
+        function generate(lv) {
+          var groups = lv === 1 ? 6 : 15;
+          boardH = lv === 1 ? 300 : 420;
+
+          var groupPatterns = [];
+          while (groupPatterns.length < groups) {
+            groupPatterns = groupPatterns.concat(shuffle(PATTERNS.slice()));
+          }
+          groupPatterns = groupPatterns.slice(0, groups);
+
+          var placed = [];
+          var order = 0;
+          var offsets = [-30, -18, 0, 18, 30];
+
+          for (var g = 0; g < groups; g++) {
+            for (var k = 0; k < 3; k++) {
+              var x, y, tries = 0;
+              do {
+                if (placed.length > 0 && Math.random() < 0.68) {
+                  // 多数新牌贴着已有牌放，形成真实的堆叠压盖
+                  var base = placed[Math.floor(Math.random() * placed.length)];
+                  x = base.x + offsets[Math.floor(Math.random() * offsets.length)];
+                  y = base.y + offsets[Math.floor(Math.random() * offsets.length)];
+                } else {
+                  x = Math.random() * (BOARD_W - TILE);
+                  y = Math.random() * (boardH - TILE);
+                }
+                x = clamp(snap(x), 0, BOARD_W - TILE);
+                y = clamp(snap(y), 0, boardH - TILE);
+                tries++;
+              } while (
+                tries < 12 &&
+                placed.some(function (t) { return t.x === x && t.y === y; })
+              );
+              var tile = {
+                id: order,
+                pattern: groupPatterns[g],
+                x: x,
+                y: y,
+                order: order,
+                state: 'board'
+              };
+              placed.push(tile);
+              order++;
+            }
+          }
+          return placed;
+        }
+
+        // 矩形重叠才算压住（边缘相接不算）
+        function overlaps(a, b) {
+          return a.x < b.x + TILE && a.x + TILE > b.x &&
+                 a.y < b.y + TILE && a.y + TILE > b.y;
+        }
+        function isBlocked(tile) {
+          for (var i = 0; i < tiles.length; i++) {
+            var other = tiles[i];
+            if (other.state === 'board' && other.order > tile.order && overlaps(tile, other)) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        function renderBoard() {
+          boardEl.style.aspectRatio = '360 / ' + boardH;
+          boardEl.innerHTML = '';
+          tiles.forEach(function (tile) {
+            if (tile.state !== 'board') return;
+            var blocked = isBlocked(tile);
+            // 可点的牌是 button；被压住的牌只是展示用的 div，不是控件
+            var el = document.createElement(blocked ? 'div' : 'button');
+            if (!blocked) el.type = 'button';
+            el.className = 'tile' + (blocked ? ' blocked' : '');
+            el.textContent = tile.pattern;
+            el.style.left = (tile.x / BOARD_W * 100) + '%';
+            el.style.top = (tile.y / boardH * 100) + '%';
+            el.style.zIndex = tile.order + 1;
+            if (blocked) {
+              el.setAttribute('aria-hidden', 'true');
+            } else {
+              el.setAttribute('aria-label', tile.pattern);
+              el.addEventListener('click', function () { onTileClick(tile, el); });
+            }
+            boardEl.appendChild(el);
+          });
+          updateStats();
+        }
+
+        function renderSlot(vanishingIds) {
+          slotEl.innerHTML = '';
+          slotEl.classList.toggle('danger', slot.length >= 5);
+          for (var i = 0; i < SLOT_MAX; i++) {
+            var cell = document.createElement('div');
+            var t = slot[i];
+            if (t) {
+              cell.className = 'cell filled';
+              if (t.id === lastAddedId) cell.classList.add('enter');
+              if (vanishingIds && vanishingIds.indexOf(t.id) !== -1) cell.classList.add('vanish');
+              var face = document.createElement('span');
+              face.className = 'face';
+              face.textContent = t.pattern;
+              cell.appendChild(face);
+            } else {
+              cell.className = 'cell';
+            }
+            slotEl.appendChild(cell);
+          }
+          updateStats();
+        }
+
+        function updateStats() {
+          var remain = tiles.filter(function (t) { return t.state === 'board'; }).length;
+          remainEl.textContent = remain;
+          slotCountEl.textContent = slot.length + ' / ' + SLOT_MAX;
+        }
+
+        function onTileClick(tile, el) {
+          if (busy || gameOver) return;
+          if (tile.state !== 'board' || isBlocked(tile)) return;
+
+          tile.state = 'slot';
+          el.classList.add('leaving');
+
+          // 插入槽位：和同图案的牌挨在一起（原作规则），方便看凑齐进度
+          var insertAt = slot.length;
+          for (var i = slot.length - 1; i >= 0; i--) {
+            if (slot[i].pattern === tile.pattern) { insertAt = i + 1; break; }
+          }
+          slot.splice(insertAt, 0, tile);
+          lastAddedId = tile.id;
+
+          window.setTimeout(function () {
+            renderBoard();
+            resolveSlot();
+          }, 130);
+          renderSlot(null);
+        }
+
+        function resolveSlot() {
+          // 数一下刚凑齐的图案
+          var counts = {};
+          slot.forEach(function (t) { counts[t.pattern] = (counts[t.pattern] || 0) + 1; });
+          var matched = null;
+          Object.keys(counts).forEach(function (p) { if (counts[p] >= 3) matched = p; });
+
+          if (matched) {
+            busy = true;
+            var vanishing = slot
+              .filter(function (t) { return t.pattern === matched; })
+              .slice(0, 3);
+            var ids = vanishing.map(function (t) { return t.id; });
+            renderSlot(ids);
+            window.setTimeout(function () {
+              vanishing.forEach(function (t) { t.state = 'gone'; });
+              slot = slot.filter(function (t) { return ids.indexOf(t.id) === -1; });
+              lastAddedId = -1;
+              busy = false;
+              renderSlot(null);
+              checkEnd();
+            }, 340);
+            return;
+          }
+          lastAddedId = -1;
+          renderSlot(null);
+          checkEnd();
+        }
+
+        function checkEnd() {
+          if (gameOver) return;
+          var boardLeft = tiles.some(function (t) { return t.state === 'board'; });
+          if (!boardLeft && slot.length === 0) {
+            gameOver = true;
+            showOverlay(true);
+          } else if (slot.length >= SLOT_MAX) {
+            gameOver = true;
+            showOverlay(false);
+          }
+        }
+
+        function showOverlay(won) {
+          overlayEmoji.textContent = won ? '🎉' : '🐶';
+          overlayMsg.textContent = won ? '过关啦 🐶' : '槽位满了，再试一次';
+          overlaySub.textContent = won
+            ? (level === 1 ? '第一关拿下！第二关有 45 张牌，敢挑战吗？' : '第二关也通关了，你就是狗王本王 🏆')
+            : '差一点就凑齐了，换个顺序拿牌试试。';
+          btnNext.hidden = !(won && level === 1);
+          overlayEl.hidden = false;
+        }
+
+        function startGame(lv) {
+          level = lv;
+          tiles = generate(lv);
+          slot = [];
+          busy = false;
+          gameOver = false;
+          lastAddedId = -1;
+          overlayEl.hidden = true;
+          btnLevel1.classList.toggle('active', lv === 1);
+          btnLevel2.classList.toggle('active', lv === 2);
+          renderBoard();
+          renderSlot(null);
+        }
+
+        document.getElementById('btnRestartTop').addEventListener('click', function () { startGame(level); });
+        document.getElementById('btnAgain').addEventListener('click', function () { startGame(level); });
+        btnNext.addEventListener('click', function () { startGame(2); });
+        btnLevel1.addEventListener('click', function () { if (level !== 1) startGame(1); });
+        btnLevel2.addEventListener('click', function () { if (level !== 2) startGame(2); });
+
+        startGame(1);
+      })();
+    </script>
+  </body>
+</html>
